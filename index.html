@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Iguana Patrol — Eric's Florida Jobs #3</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; background:#123524; overflow:hidden;
+    font-family:-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-user-select:none; user-select:none; touch-action:none; }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  canvas { display:block; background:#9fdcf5; max-width:100vw; max-height:100vh; }
+  /* ---------- HUD ---------- */
+  #hud { position:fixed; top:0; left:0; right:0; display:flex; align-items:center; gap:8px;
+    padding:6px 8px; pointer-events:none; z-index:5; }
+  .chip { background:rgba(10,46,26,.85); color:#eafff2; border:1px solid rgba(150,255,170,.35);
+    border-radius:10px; padding:5px 10px; font-size:15px; font-weight:700; white-space:nowrap; }
+  .chip small { display:block; font-size:9px; font-weight:600; letter-spacing:.08em; color:#9dffb8; }
+  .chip.warn { background:rgba(120,30,10,.88); }
+  .spacer { flex:1 1 auto; }
+  .hbtn { pointer-events:auto; width:44px; height:44px; border-radius:12px; border:1px solid rgba(150,255,170,.4);
+    background:rgba(10,46,26,.88); color:#eafff2; font-size:20px; line-height:1; cursor:pointer; }
+  .hbtn:active { transform:scale(.94); }
+  #hudMsg { position:fixed; top:58px; left:0; right:0; text-align:center; z-index:5; pointer-events:none;
+    color:#ffd75e; font-weight:800; font-size:16px; text-shadow:0 1px 3px #000; min-height:18px; }
+  #help { position:fixed; left:0; right:0; bottom:4px; text-align:center; z-index:4; pointer-events:none;
+    color:rgba(235,255,244,.85); font-size:11px; text-shadow:0 1px 2px #000; padding:0 6px; }
+  /* ---------- touch controls ---------- */
+  #touchPad { position:fixed; left:0; right:0; bottom:22px; z-index:6; display:flex;
+    justify-content:space-between; padding:0 10px; pointer-events:none; }
+  .tgroup { display:flex; gap:8px; pointer-events:none; }
+  .tbtn { pointer-events:auto; width:56px; height:56px; border-radius:50%; border:1px solid rgba(150,255,170,.45);
+    background:rgba(10,46,26,.6); color:#eafff2; font-size:22px; line-height:1; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; }
+  .tbtn:active { background:rgba(24,100,50,.85); transform:scale(.95); }
+  #tNet { width:64px; height:64px; font-size:15px; font-weight:800; background:rgba(120,72,10,.68); }
+  /* ---------- overlays ---------- */
+  .screen { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; text-align:center; background:rgba(5,30,16,.82); color:#eafff2; padding:18px; }
+  .screen h1 { font-size:34px; letter-spacing:.02em; color:#8dff9e; text-shadow:0 2px 0 #0a4d26, 0 4px 14px rgba(0,0,0,.6); }
+  .screen h2 { font-size:15px; font-weight:600; color:#ffd75e; margin-top:2px; letter-spacing:.14em; }
+  .screen p { max-width:460px; margin-top:12px; font-size:14px; line-height:1.45; color:#d8ffe6; }
+  .screen .stats { margin-top:14px; font-size:17px; line-height:1.7; color:#eafff2; }
+  .screen .stats b { color:#8dff9e; }
+  .bigbtn { margin-top:18px; pointer-events:auto; min-height:52px; padding:12px 30px; font-size:19px; font-weight:800;
+    color:#06331a; background:linear-gradient(180deg,#b2ffc0,#46d96e); border:none; border-radius:14px; cursor:pointer;
+    box-shadow:0 4px 0 #157a41, 0 8px 18px rgba(0,0,0,.45); }
+  .bigbtn:active { transform:translateY(2px); box-shadow:0 2px 0 #157a41; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cv" width="960" height="600"></canvas></div>
+
+<div id="hud">
+  <div class="chip"><small>CRATED</small><span id="hudCrated">0/12</span></div>
+  <div class="chip"><small>SCORE</small><span id="hudScore">0</span></div>
+  <div class="chip"><small>COMBO</small><span id="hudCombo">—</span></div>
+  <div class="spacer"></div>
+  <div class="chip" id="chipTime"><small>TIME</small><span id="hudTime">2:30</span></div>
+  <button class="hbtn" id="btnMute" title="Sound on/off">🔊</button>
+  <button class="hbtn" id="btnPause" title="Pause (P)">⏸</button>
+</div>
+<div id="hudMsg"></div>
+<div id="help">◀ ▶ move · ▲ ▼ aim · hold SPACE to charge, release to throw · or tap a lizard to net it · don't crowd them — they bolt!</div>
+
+<div id="touchPad">
+  <div class="tgroup">
+    <button class="tbtn" id="tLeft">◀</button>
+    <button class="tbtn" id="tRight">▶</button>
+  </div>
+  <div class="tgroup">
+    <button class="tbtn" id="tUp">▲</button>
+    <button class="tbtn" id="tDown">▼</button>
+    <button class="tbtn" id="tNet">NET</button>
+  </div>
+</div>
+
+<div class="screen" id="startScreen">
+  <h1>🦎 IGUANA PATROL</h1>
+  <h2>ERIC'S FLORIDA JOBS #3</h2>
+  <p>Green iguanas are taking over this Broward backyard — lounging on the roof,
+     the golf cart, the seawall, everywhere. Eric's the trapper on call: net them
+     humanely and crate them up. Crate <b>12</b> before the clock runs out.</p>
+  <p>They're skittish. Crowd one and it bolts — and the poolside ones dive
+     straight into the water. A dive costs you combo <i>and</i> 3 seconds.</p>
+  <p><b>Desktop:</b> ◀ ▶ / A D move · ▲ ▼ / W S aim · hold SPACE to charge, release to throw ·
+     or click/tap right on a lizard to net it · P pause<br>
+     <b>Mobile:</b> on-screen buttons — ◀ ▶ move, ▲ ▼ aim, hold NET to charge · or tap a lizard</p>
+  <button class="bigbtn" id="btnStart">START PATROL</button>
+</div>
+
+<div class="screen hidden" id="pauseScreen">
+  <h1>PAUSED</h1>
+  <p>The iguanas are holding very, very still.</p>
+  <button class="bigbtn" id="btnResume">RESUME</button>
+</div>
+
+<div class="screen hidden" id="endScreen">
+  <h1 id="endTitle">BACKYARD CLEARED!</h1>
+  <div class="stats" id="endStats"></div>
+  <button class="bigbtn" id="btnAgain">PLAY AGAIN</button>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   IGUANA PATROL — Eric's Florida Jobs #3
+   Humane iguana trapping in a Broward backyard: net them, crate them.
+   One self-contained file. No external assets.
+   ===================================================================== */
+var W = 960, H = 600, GROUND_Y = 512;
+var GRAV = 1500;
+var CATCH_ENABLED = true;          /* named constant — the test suite mutates this */
+var QUOTA = 12;
+var ROUND_TIME = 150;
+var CATCH_RADIUS = 56;
+var ESCAPE_TIME_COST = 3;
+
+/* ---------------- basking spots ----------------
+   x,y = where the iguana lounges. pool:true spots dive when spooked. */
+var SPOTS = [
+  { id: 'roof',     x: 168, y: 178, pool: false },
+  { id: 'cart',     x: 104, y: 420, pool: false },
+  { id: 'planter',  x: 262, y: 500, pool: false },
+  { id: 'lounge',   x: 356, y: 494, pool: false },
+  { id: 'deck',     x: 512, y: 504, pool: true  },
+  { id: 'poolside', x: 636, y: 508, pool: true  },
+  { id: 'seawall',  x: 916, y: 452, pool: true  }
+];
+var POOL = { x0: 596, x1: 872, y: 518 };
+
+/* ---------------- state ---------------- */
+var mode = 'menu';                 /* menu | playing | won | gameover */
+var paused = false;
+var eric = { x: 470, face: 1 };
+var iguanas = [];                  /* {x,y,spot,state,baskT,crowdT,tx,ty,seed} */
+var net = null;                    /* {x,y,vx,vy,open,tx,ty} */
+var crating = [];                  /* caught iguanas flying to the crate {x,y,t} */
+var splashes = [];                 /* {x,y,t} */
+var floaters = [];                 /* {x,y,t,text,color} */
+var score = 0, combo = 0, comboT = 0, crated = 0, escaped = 0;
+var elapsed = 0, timeLeft = ROUND_TIME, level = 1;
+var spawnT = 0, msgT = 0, shakeT = 0;
+var aimAngle = 52, aimPower = 0, charging = false;
+var best = 0;
+try { best = parseInt(localStorage.getItem('iguanaPatrolBest') || '0', 10) || 0; } catch (e) { best = 0; }
+
+/* ---------------- audio (all synthesized) ---------------- */
+var AU = {
+  ctx: null, muted: false,
+  init: function () {
+    if (this.ctx) { if (this.ctx.resume) this.ctx.resume(); return; }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = 0.5; this.master.connect(this.ctx.destination); }
+    } catch (e) { this.ctx = null; }
+  },
+  tone: function (f0, f1, dur, type, vol, delay) {
+    if (!this.ctx || this.muted) return;
+    var t = this.ctx.currentTime + (delay || 0);
+    var o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+    g.gain.setValueAtTime(vol || 0.2, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise: function (dur, vol, fFrom, fTo, delay) {
+    if (!this.ctx || this.muted) return;
+    var t = this.ctx.currentTime + (delay || 0);
+    var len = Math.max(1, (dur * this.ctx.sampleRate) | 0);
+    var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    var src = this.ctx.createBufferSource(); src.buffer = buf;
+    var flt = this.ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.Q.value = 0.9;
+    flt.frequency.setValueAtTime(fFrom, t);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(40, fTo), t + dur);
+    var g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(flt); flt.connect(g); g.connect(this.master);
+    src.start(t); src.stop(t + dur + 0.02);
+  },
+  whoosh: function () { this.noise(0.28, 0.25, 500, 2400); },
+  squeak: function () { this.tone(880, 1500, 0.07, 'square', 0.10); this.tone(1200, 1750, 0.08, 'square', 0.09, 0.07); },
+  splash: function () { this.noise(0.4, 0.3, 900, 220); this.tone(300, 90, 0.25, 'sine', 0.12); },
+  thud:   function () { this.noise(0.1, 0.15, 300, 120); },
+  dart:   function () { this.noise(0.12, 0.08, 1800, 700); },
+  jingle: function (win) {
+    var notes = win ? [523, 659, 784, 1046] : [392, 330, 262, 196];
+    for (var i = 0; i < notes.length; i++) this.tone(notes[i], notes[i], 0.16, 'triangle', 0.18, i * 0.11);
+  }
+};
+function audioInit() { AU.init(); }
+
+/* ---------------- DOM ---------------- */
+var el = {};
+['cv','hudCrated','hudScore','hudCombo','hudTime','chipTime','hudMsg','btnMute','btnPause',
+ 'startScreen','pauseScreen','endScreen','endTitle','endStats','btnStart','btnResume','btnAgain',
+ 'tLeft','tRight','tUp','tDown','tNet'].forEach(function (id) { el[id] = document.getElementById(id); });
+var ctx = el.cv.getContext('2d');
+
+function fmtTime(s) {
+  s = Math.max(0, Math.ceil(s));
+  return ((s / 60) | 0) + ':' + ('0' + (s % 60)).slice(-2);
+}
+function showMsg(t) { el.hudMsg.textContent = t; msgT = 2.2; }
+
+/* ---------------- iguanas ---------------- */
+function baskTime() { return Math.max(5, 10.5 - level * 0.7) * (0.75 + Math.random() * 0.5); }
+function dartSpeed() { return 175 + level * 20; }
+function freeSpots() {
+  return SPOTS.filter(function (sp) {
+    return !iguanas.some(function (g) { return g.spot === sp.id && g.state !== 'gone'; });
+  });
+}
+var iguanaSeq = 0;
+function spawnIguana(spotId) {
+  var sp = null;
+  if (spotId) { for (var i = 0; i < SPOTS.length; i++) if (SPOTS[i].id === spotId) sp = SPOTS[i]; }
+  if (!sp) { var f = freeSpots(); if (!f.length) return null; sp = f[(Math.random() * f.length) | 0]; }
+  var g = { id: ++iguanaSeq, x: sp.x, y: sp.y, spot: sp.id, state: 'bask', baskT: baskTime(), crowdT: 0,
+            tx: sp.x, ty: sp.y, seed: Math.random() * 10, face: sp.x < 480 ? 1 : -1 };
+  iguanas.push(g);
+  return g;
+}
+function spotOf(g) { for (var i = 0; i < SPOTS.length; i++) if (SPOTS[i].id === g.spot) return SPOTS[i]; return SPOTS[0]; }
+
+function spook(g, kind) {
+  if (g.state !== 'bask') return;
+  var sp = spotOf(g);
+  if (kind === 'dive' || (kind === 'auto' && sp.pool)) {
+    g.state = 'diving';
+    g.tx = 700 + Math.random() * 60; g.ty = POOL.y + 6;
+    AU.dart();
+  } else {
+    var others = freeSpots().filter(function (s) { return s.id !== g.spot; });
+    if (!others.length) { g.baskT = baskTime(); return; }
+    var dest = others[(Math.random() * others.length) | 0];
+    g.state = 'darting'; g.spot = dest.id; g.tx = dest.x; g.ty = dest.y;
+    AU.dart();
+  }
+}
+function spookNear(x, y, r) {
+  iguanas.forEach(function (g) {
+    if (g.state !== 'bask') return;
+    var dx = g.x - x, dy = g.y - y;
+    if (dx * dx + dy * dy < r * r) spook(g, 'auto');
+  });
+}
+
+/* ---------------- net throwing ---------------- */
+function throwNet(angleDeg, power) {
+  if (mode !== 'playing' || paused || net) return false;
+  var a = angleDeg * Math.PI / 180;
+  var sp = 300 + 560 * power;
+  net = { x: eric.x + eric.face * 16, y: GROUND_Y - 74,
+          vx: Math.cos(a) * sp * eric.face, vy: -Math.sin(a) * sp,
+          open: false, tx: 0, ty: 0 };
+  AU.whoosh();
+  return true;
+}
+/* Solve a throw that lands the net on (tx,ty): fixed flight time by distance. */
+function throwAt(tx, ty) {
+  if (mode !== 'playing' || paused || net) return false;
+  var ox = eric.x + eric.face * 16, oy = GROUND_Y - 74;
+  var dx = tx - ox, dy = ty - oy;
+  var T = Math.min(1.15, Math.max(0.5, Math.abs(dx) / 300));
+  var vx = dx / T, vy = (dy - 0.5 * GRAV * T * T) / T;
+  net = { x: ox, y: oy, vx: vx, vy: vy, open: false, tx: tx, ty: ty };
+  if (dx !== 0) eric.face = dx > 0 ? 1 : -1;
+  AU.whoosh();
+  return true;
+}
+
+function catchIguana(g) {
+  g.state = 'crated';
+  crating.push({ x: g.x, y: g.y, t: 0, seed: g.seed });
+  combo = (comboT > 0) ? combo + 1 : 1;
+  comboT = 4;
+  var pts = 100 + (combo - 1) * 15;
+  score += pts;
+  crated++;
+  floaters.push({ x: g.x, y: g.y - 34, t: 0, text: '+' + pts, color: '#8dff9e' });
+  if (combo >= 3) floaters.push({ x: g.x, y: g.y - 56, t: 0, text: 'COMBO ×' + combo + '!', color: '#ffd75e' });
+  AU.squeak();
+  level = 1 + ((crated / 4) | 0);
+  if (crated >= QUOTA) winGame();
+}
+function resolveNet() {
+  /* net has landed / arrived — check the catch, then spook the near misses */
+  var caughtAny = false;
+  if (CATCH_ENABLED) {
+    iguanas.forEach(function (g) {
+      if (g.state !== 'bask') return;
+      var dx = g.x - net.x, dy = g.y - net.y;
+      if (dx * dx + dy * dy <= CATCH_RADIUS * CATCH_RADIUS) { catchIguana(g); caughtAny = true; }
+    });
+  }
+  if (!caughtAny) {
+    AU.thud();
+    spookNear(net.x, net.y, 125);
+    floaters.push({ x: net.x, y: net.y - 20, t: 0, text: 'miss!', color: '#ffb0a0' });
+  }
+  net = null;
+}
+
+/* ---------------- round flow ---------------- */
+function startGame() {
+  iguanas = []; crating = []; splashes = []; floaters = [];
+  net = null; score = 0; combo = 0; comboT = 0; crated = 0; escaped = 0;
+  elapsed = 0; timeLeft = ROUND_TIME; level = 1; spawnT = 0; shakeT = 0;
+  eric.x = 470; eric.face = 1; aimAngle = 52; aimPower = 0; charging = false;
+  paused = false;
+  for (var i = 0; i < 4; i++) spawnIguana();
+  mode = 'playing';
+  el.startScreen.classList.add('hidden');
+  el.endScreen.classList.add('hidden');
+  el.pauseScreen.classList.add('hidden');
+  showMsg('Net 12 iguanas — gently does it!');
+}
+function endGame(wonGame) {
+  mode = wonGame ? 'won' : 'gameover';
+  if (wonGame) {
+    var bonus = Math.ceil(timeLeft) * 10 + 250;
+    score += bonus;
+    AU.jingle(true);
+  } else {
+    AU.jingle(false);
+  }
+  if (score > best) { best = score; try { localStorage.setItem('iguanaPatrolBest', String(best)); } catch (e) {} }
+  el.endTitle.textContent = wonGame ? 'BACKYARD CLEARED!' : "TIME'S UP!";
+  el.endStats.innerHTML =
+    'Crated <b>' + crated + '</b> of ' + QUOTA + ' · Escaped <b>' + escaped + '</b><br>' +
+    'Score <b>' + score + '</b>' + (wonGame ? ' (incl. time bonus)' : '') + '<br>' +
+    'Best <b>' + best + '</b>';
+  el.endScreen.classList.remove('hidden');
+}
+function winGame() { if (mode === 'playing') endGame(true); }
+
+/* ---------------- update ---------------- */
+var keys = { left: false, right: false, up: false, down: false };
+function update(dt) {
+  if (mode !== 'playing' || paused) return;
+  elapsed += dt;
+  timeLeft -= dt;
+  if (timeLeft <= 0) { timeLeft = 0; endGame(false); return; }
+  if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
+  if (msgT > 0) { msgT -= dt; if (msgT <= 0) el.hudMsg.textContent = ''; }
+  if (shakeT > 0) shakeT -= dt;
+
+  /* Eric movement */
+  var mv = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if (mv !== 0) { eric.face = mv; eric.x += mv * 265 * dt; }
+  eric.x = Math.max(28, Math.min(W - 28, eric.x));
+  if (keys.up) aimAngle = Math.min(80, aimAngle + 65 * dt);
+  if (keys.down) aimAngle = Math.max(25, aimAngle - 65 * dt);
+  if (charging) aimPower = Math.min(1, aimPower + dt / 0.9);
+
+  /* keep the yard stocked */
+  var basking = iguanas.filter(function (g) { return g.state === 'bask'; }).length;
+  var active = iguanas.filter(function (g) { return g.state !== 'gone'; }).length;
+  if (active < 4 + (level >= 3 ? 1 : 0)) {
+    spawnT -= dt;
+    if (spawnT <= 0) { spawnIguana(); spawnT = 1.6; }
+  }
+
+  /* iguanas */
+  for (var i = iguanas.length - 1; i >= 0; i--) {
+    var g = iguanas[i];
+    if (g.state === 'bask') {
+      g.baskT -= dt;
+      /* crowding: Eric standing close on the ground spooks ground-level lizards */
+      var sp = spotOf(g);
+      if (sp.y > 460 && Math.abs(eric.x - g.x) < 62) {
+        g.crowdT += dt;
+        if (g.crowdT > 0.55) { spook(g, 'auto'); g.crowdT = 0; continue; }
+      } else g.crowdT = Math.max(0, g.crowdT - dt * 2);
+      if (g.baskT <= 0) {
+        if (Math.random() < 0.5) spook(g, 'auto');
+        else g.baskT = baskTime();
+      }
+    } else if (g.state === 'darting' || g.state === 'diving') {
+      var dx = g.tx - g.x, dy = g.ty - g.y, d = Math.sqrt(dx * dx + dy * dy);
+      var spd = (g.state === 'diving' ? 340 : dartSpeed()) * dt;
+      if (d <= spd || d < 4) {
+        g.x = g.tx; g.y = g.ty;
+        if (g.state === 'diving') {
+          g.state = 'gone'; escaped++;
+          combo = 0; comboT = 0;
+          timeLeft = Math.max(0, timeLeft - ESCAPE_TIME_COST);
+          splashes.push({ x: g.x, y: POOL.y, t: 0 });
+          floaters.push({ x: g.x, y: g.y - 30, t: 0, text: 'escaped! −3s', color: '#ff9d8a' });
+          AU.splash();
+        } else {
+          g.state = 'bask'; g.baskT = baskTime(); g.crowdT = 0;
+        }
+      } else {
+        g.x += dx / d * spd; g.y += dy / d * spd;
+        g.face = dx >= 0 ? 1 : -1;
+      }
+    }
+  }
+  iguanas = iguanas.filter(function (g) { return g.state !== 'gone' && g.state !== 'crated'; });
+
+  /* net flight — substepped so the arc tracks the solved trajectory
+     at any frame rate (a single Euler step sags below the target) */
+  if (net) {
+    var nSub = Math.max(1, Math.ceil(dt / (1 / 240)));
+    var hSub = dt / nSub;
+    for (var ss = 0; ss < nSub && net; ss++) {
+      net.vy += GRAV * hSub;
+      net.x += net.vx * hSub;
+      net.y += net.vy * hSub;
+      if (net.vy > 0) net.open = true;
+      if (net.open && CATCH_ENABLED) {
+        var hit = null;
+        for (var j = 0; j < iguanas.length; j++) {
+          var cand = iguanas[j];
+          if (cand.state !== 'bask') continue;
+          var ddx = cand.x - net.x, ddy = cand.y - net.y;
+          if (ddx * ddx + ddy * ddy <= 46 * 46) { hit = cand; break; }
+        }
+        if (hit) { net.x = hit.x; net.y = hit.y; resolveNet(); break; }
+      }
+      if (net) {
+        var landed = net.y >= 548 && net.vy > 0;
+        var arrived = false;
+        if (net.tx) {
+          var adx = net.x - net.tx, ady = net.y - net.ty;
+          arrived = (adx * adx + ady * ady <= 22 * 22);
+        }
+        if (landed || arrived) { if (arrived) { net.x = net.tx; net.y = net.ty; } resolveNet(); break; }
+        else if (net.x < -60 || net.x > W + 60 || net.y > H + 60) { net = null; break; }
+      }
+    }
+  }
+
+  /* crating animation */
+  for (var c = crating.length - 1; c >= 0; c--) {
+    var cr = crating[c];
+    cr.t += dt * 1.7;
+    if (cr.t >= 1) crating.splice(c, 1);
+  }
+  for (var s2 = splashes.length - 1; s2 >= 0; s2--) { splashes[s2].t += dt * 1.4; if (splashes[s2].t >= 1) splashes.splice(s2, 1); }
+  for (var f = floaters.length - 1; f >= 0; f--) { floaters[f].t += dt * 0.9; floaters[f].y -= 26 * dt; if (floaters[f].t >= 1) floaters.splice(f, 1); }
+}
+function step(dt) { update(dt); draw(); syncHud(); }
+
+/* ---------------- drawing ---------------- */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawIguana(g, t) {
+  var bob = g.state === 'bask' ? Math.sin(t * 1.6 + g.seed * 6) * 1.6 : 0;
+  var x = g.x, y = g.y + bob, f = g.face || 1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(f, 1);
+  /* tail */
+  ctx.strokeStyle = '#3f9e4d'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-16, -4);
+  ctx.quadraticCurveTo(-34, -2 + Math.sin(t * 2.2 + g.seed * 9) * 3, -46, -8);
+  ctx.stroke();
+  /* body */
+  ctx.fillStyle = '#54c964';
+  ctx.beginPath(); ctx.ellipse(0, -7, 19, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#79dd87';
+  ctx.beginPath(); ctx.ellipse(1, -10, 15, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+  /* dorsal spines */
+  ctx.fillStyle = '#2e7d3a';
+  for (var i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 4.4 - 2, -13); ctx.lineTo(i * 4.4, -19 - (i === 0 ? 2 : 0)); ctx.lineTo(i * 4.4 + 2, -13);
+    ctx.closePath(); ctx.fill();
+  }
+  /* head */
+  ctx.fillStyle = '#54c964';
+  ctx.beginPath(); ctx.ellipse(21, -9, 8.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e8f7c9';
+  ctx.beginPath(); ctx.arc(24, -11, 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#17351c';
+  ctx.beginPath(); ctx.arc(24.4, -11, 0.9, 0, Math.PI * 2); ctx.fill();
+  /* dewlap */
+  ctx.fillStyle = '#f2a65a';
+  ctx.beginPath(); ctx.moveTo(17, -5); ctx.lineTo(23, -5); ctx.lineTo(19, 1); ctx.closePath(); ctx.fill();
+  /* legs */
+  ctx.strokeStyle = '#3f9e4d'; ctx.lineWidth = 3.4;
+  var lp = g.state === 'darting' ? Math.sin(t * 26 + g.seed * 8) * 5 : 0;
+  ctx.beginPath();
+  ctx.moveTo(-10, -2); ctx.lineTo(-12, 3 + lp); ctx.moveTo(10, -2); ctx.lineTo(13, 3 - lp);
+  ctx.stroke();
+  ctx.restore();
+}
+function drawEric(t) {
+  var x = eric.x, gy = GROUND_Y, f = eric.face;
+  var walk = (keys.left || keys.right) && mode === 'playing' && !paused ? Math.sin(t * 11) * 4 : 0;
+  ctx.save();
+  ctx.translate(x, gy);
+  /* legs */
+  ctx.strokeStyle = '#31517d'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(-6 + walk, 0); ctx.moveTo(0, -34); ctx.lineTo(7 - walk, 0); ctx.stroke();
+  /* hi-vis tee */
+  ctx.fillStyle = '#c8e64a';
+  rr(-11, -66, 22, 34, 7); ctx.fill();
+  ctx.fillStyle = '#9fb52e'; rr(-11, -52, 22, 6, 3); ctx.fill();
+  /* arms + catch pole */
+  ctx.strokeStyle = '#e8b98a'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(4 * f, -58); ctx.lineTo(16 * f, -46); ctx.stroke();
+  ctx.strokeStyle = '#8a6f4d'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.moveTo(14 * f, -48); ctx.lineTo(38 * f, -66); ctx.stroke();
+  ctx.strokeStyle = '#dddddd'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(43 * f, -69, 7, 0, Math.PI * 2); ctx.stroke();
+  /* head + cap */
+  ctx.fillStyle = '#e8b98a';
+  ctx.beginPath(); ctx.arc(0, -76, 9.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ff8c2e';
+  ctx.beginPath(); ctx.arc(0, -80, 9.5, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillRect(-2, -82, 15 * f, 3.4);
+  ctx.restore();
+  /* aim guide while charging / always a faint arrow when playing */
+  if (mode === 'playing' && !net) {
+    var a = aimAngle * Math.PI / 180;
+    var gx = eric.x + Math.cos(a) * 52 * eric.face, gy2 = GROUND_Y - 74 - Math.sin(a) * 52;
+    ctx.strokeStyle = charging ? 'rgba(255,215,94,.95)' : 'rgba(255,255,255,.4)';
+    ctx.lineWidth = 2.4; ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(eric.x + eric.face * 16, GROUND_Y - 74); ctx.lineTo(gx, gy2); ctx.stroke();
+    ctx.setLineDash([]);
+    if (charging) {
+      ctx.fillStyle = 'rgba(6,42,22,.8)';
+      rr(eric.x - 26, GROUND_Y - 118, 52, 9, 4); ctx.fill();
+      ctx.fillStyle = aimPower > 0.85 ? '#ff7b5e' : '#ffd75e';
+      rr(eric.x - 24, GROUND_Y - 116, 48 * aimPower, 5, 2); ctx.fill();
+    }
+  }
+}
+function draw() {
+  var t = elapsed + (mode === 'menu' ? perfNow() / 1000 : 0);
+  ctx.save();
+  if (shakeT > 0) ctx.translate((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 3);
+  /* sky + sun */
+  var sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#7ecdf2'); sky.addColorStop(0.6, '#bfeafb'); sky.addColorStop(1, '#e8fbff');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffd75e';
+  ctx.beginPath(); ctx.arc(872, 66, 30, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,215,94,.25)';
+  ctx.beginPath(); ctx.arc(872, 66, 46, 0, Math.PI * 2); ctx.fill();
+  /* house + roof (left) */
+  ctx.fillStyle = '#f3e2c2'; ctx.fillRect(28, 182, 268, 330);
+  ctx.fillStyle = '#d96f43';
+  ctx.beginPath(); ctx.moveTo(8, 186); ctx.lineTo(316, 186); ctx.lineTo(280, 148); ctx.lineTo(44, 148); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,50,20,.35)'; ctx.lineWidth = 2;
+  for (var rx = 60; rx < 290; rx += 26) { ctx.beginPath(); ctx.moveTo(rx, 152); ctx.lineTo(rx - 8, 184); ctx.stroke(); }
+  ctx.fillStyle = '#7fb6c9'; ctx.fillRect(70, 240, 62, 74); ctx.fillStyle = '#fff'; ctx.fillRect(97, 240, 5, 74); ctx.fillRect(70, 274, 62, 5);
+  ctx.fillStyle = '#a9743f'; ctx.fillRect(196, 226, 56, 88);
+  /* palm tree */
+  ctx.strokeStyle = '#8a6f4d'; ctx.lineWidth = 13; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(560, 512); ctx.quadraticCurveTo(548, 380, 522, 268); ctx.stroke();
+  ctx.strokeStyle = '#3f9e4d'; ctx.lineWidth = 6;
+  for (var p = 0; p < 6; p++) {
+    var pa = -0.4 - p * 0.42;
+    ctx.beginPath(); ctx.moveTo(522, 268);
+    ctx.quadraticCurveTo(522 + Math.cos(pa) * 52, 268 + Math.sin(pa) * 40 - 14, 522 + Math.cos(pa) * 92, 268 + Math.sin(pa) * 62 + 16);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#6d8f3f';
+  ctx.beginPath(); ctx.arc(516, 272, 7, 0, Math.PI * 2); ctx.arc(530, 276, 6, 0, Math.PI * 2); ctx.fill();
+  /* ground / deck */
+  ctx.fillStyle = '#d9c49a'; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+  ctx.fillStyle = '#cbb586'; ctx.fillRect(0, GROUND_Y, W, 6);
+  ctx.strokeStyle = 'rgba(120,95,50,.25)'; ctx.lineWidth = 2;
+  for (var dx2 = 40; dx2 < W; dx2 += 64) { ctx.beginPath(); ctx.moveTo(dx2, GROUND_Y + 4); ctx.lineTo(dx2 - 14, H); ctx.stroke(); }
+  /* pool */
+  ctx.fillStyle = '#b8a888'; rr(POOL.x0 - 12, POOL.y - 8, POOL.x1 - POOL.x0 + 24, 46, 8); ctx.fill();
+  var wob = Math.sin(t * 2) * 2;
+  ctx.fillStyle = '#35b6e8';
+  rr(POOL.x0, POOL.y, POOL.x1 - POOL.x0, 30, 6); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  ctx.beginPath(); ctx.ellipse(680, POOL.y + 12 + wob * 0.3, 60, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(790, POOL.y + 20 - wob * 0.3, 44, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+  /* seawall (right) */
+  ctx.fillStyle = '#9aa3a8'; ctx.fillRect(884, 460, 76, 140);
+  ctx.fillStyle = '#7e878d'; ctx.fillRect(884, 460, 76, 8);
+  ctx.strokeStyle = 'rgba(0,0,0,.15)';
+  ctx.beginPath(); ctx.moveTo(884, 506); ctx.lineTo(960, 506); ctx.moveTo(884, 552); ctx.lineTo(960, 552); ctx.stroke();
+  /* golf cart */
+  ctx.fillStyle = '#f4f6f4';
+  rr(52, 428, 106, 40, 8); ctx.fill();
+  ctx.fillStyle = '#dfe5e0'; rr(60, 398, 88, 34, 7); ctx.fill();
+  ctx.fillStyle = '#fdfdfd'; rr(48, 372, 116, 10, 5); ctx.fill();
+  ctx.strokeStyle = '#b9c2bb'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(58, 382); ctx.lineTo(58, 428); ctx.moveTo(150, 382); ctx.lineTo(150, 428); ctx.stroke();
+  ctx.fillStyle = '#2c2c2c';
+  ctx.beginPath(); ctx.arc(72, 472, 13, 0, Math.PI * 2); ctx.arc(140, 472, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#cfd6cf';
+  ctx.beginPath(); ctx.arc(72, 472, 5.5, 0, Math.PI * 2); ctx.arc(140, 472, 5.5, 0, Math.PI * 2); ctx.fill();
+  /* planter + lounge chair */
+  ctx.fillStyle = '#b56545'; rr(226, 478, 74, 34, 5); ctx.fill();
+  ctx.fillStyle = '#3f9e4d';
+  ctx.beginPath(); ctx.ellipse(263, 470, 36, 13, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#e8e8e8'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(318, 500); ctx.lineTo(352, 472); ctx.lineTo(392, 500); ctx.stroke();
+  ctx.strokeStyle = '#ff8c2e'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(326, 496); ctx.lineTo(386, 496); ctx.stroke();
+  /* crate (bottom-left) */
+  ctx.fillStyle = '#a9743f'; rr(14, 452, 62, 60, 4); ctx.fill();
+  ctx.strokeStyle = '#7d5227'; ctx.lineWidth = 3;
+  ctx.strokeRect(17, 455, 56, 54);
+  ctx.beginPath(); ctx.moveTo(17, 473); ctx.lineTo(73, 473); ctx.moveTo(17, 492); ctx.lineTo(73, 492); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = '800 10px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('IGUANAS', 45, 448);
+  ctx.strokeStyle = '#3f9e4d'; ctx.lineWidth = 3.4;
+  for (var ct = 0; ct < Math.min(crated, 5); ct++) {
+    ctx.beginPath(); ctx.moveTo(24 + ct * 11, 456);
+    ctx.quadraticCurveTo(28 + ct * 11, 442 + Math.sin(t * 3 + ct) * 2, 22 + ct * 11, 436);
+    ctx.stroke();
+  }
+  /* iguanas */
+  iguanas.forEach(function (g) { if (g.state !== 'gone' && g.state !== 'crated') drawIguana(g, t); });
+  /* crating fly-to-crate */
+  crating.forEach(function (cr) {
+    var cx = cr.x + (45 - cr.x) * cr.t, cy = cr.y + (470 - cr.y) * cr.t - Math.sin(cr.t * Math.PI) * 90;
+    drawIguana({ x: cx, y: cy, state: 'crated', seed: cr.seed, face: 1 }, t);
+  });
+  /* net */
+  if (net) {
+    ctx.save();
+    ctx.translate(net.x, net.y);
+    ctx.strokeStyle = 'rgba(240,240,240,.9)'; ctx.lineWidth = 1.6;
+    var R = net.open ? 30 : 13;
+    for (var ni = 0; ni < 4; ni++) {
+      ctx.beginPath(); ctx.arc(0, 0, R * (0.45 + ni * 0.19), 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.beginPath();
+    for (var nj = 0; nj < 6; nj++) {
+      var na = nj * Math.PI / 3;
+      ctx.moveTo(0, 0); ctx.lineTo(Math.cos(na) * R, Math.sin(na) * R);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  /* splashes */
+  splashes.forEach(function (sp2) {
+    ctx.strokeStyle = 'rgba(255,255,255,' + (1 - sp2.t) + ')'; ctx.lineWidth = 2.4;
+    for (var si = 0; si < 6; si++) {
+      var sa = -Math.PI * (0.15 + 0.7 * si / 5);
+      ctx.beginPath(); ctx.moveTo(sp2.x, sp2.y);
+      ctx.lineTo(sp2.x + Math.cos(sa) * 26 * sp2.t, sp2.y + Math.sin(sa) * 30 * sp2.t);
+      ctx.stroke();
+    }
+  });
+  drawEric(t);
+  /* floaters */
+  ctx.font = '800 15px sans-serif'; ctx.textAlign = 'center';
+  floaters.forEach(function (fl) {
+    ctx.globalAlpha = 1 - fl.t;
+    ctx.fillStyle = fl.color;
+    ctx.fillText(fl.text, fl.x, fl.y);
+    ctx.globalAlpha = 1;
+  });
+  /* paused veil */
+  if (paused && mode === 'playing') {
+    ctx.fillStyle = 'rgba(4,26,14,.45)'; ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
+}
+var _pn = 0;
+function perfNow() { _pn += 16.7; return _pn; }
+
+/* ---------------- HUD ---------------- */
+function syncHud() {
+  el.hudCrated.textContent = crated + '/' + QUOTA;
+  el.hudScore.textContent = score;
+  el.hudCombo.textContent = combo > 1 ? '×' + combo : '—';
+  el.hudTime.textContent = fmtTime(timeLeft);
+  el.chipTime.classList.toggle('warn', mode === 'playing' && timeLeft <= 20);
+}
+
+/* ---------------- input ---------------- */
+function audioAndStart() { audioInit(); if (mode === 'menu') startGame(); }
+document.addEventListener('keydown', function (e) {
+  var k = e.key;
+  if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.left = true;
+  else if (k === 'ArrowRight' || k === 'd') keys.right = true;
+  else if (k === 'ArrowUp' || k === 'w' || k === 'W') keys.up = true;
+  else if (k === 'ArrowDown' || k === 's' || k === 'S') keys.down = true;
+  else if (k === ' ') {
+    if (mode === 'playing' && !paused && !charging && !e.repeat) { charging = true; aimPower = 0; audioInit(); }
+    e.preventDefault();
+  }
+  else if (k === 'p' || k === 'P' || k === 'Escape') togglePause();
+  else if (k === 'm' || k === 'M') toggleMute();
+  else if (k === 'Enter') { if (mode === 'menu' || mode === 'won' || mode === 'gameover') { audioInit(); startGame(); } }
+});
+document.addEventListener('keyup', function (e) {
+  var k = e.key;
+  if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.left = false;
+  else if (k === 'ArrowRight' || k === 'd') keys.right = false;
+  else if (k === 'ArrowUp' || k === 'w' || k === 'W') keys.up = false;
+  else if (k === 'ArrowDown' || k === 's' || k === 'S') keys.down = false;
+  else if (k === ' ') {
+    if (charging) { charging = false; throwNet(aimAngle, aimPower); aimPower = 0; }
+  }
+});
+function canvasPoint(e) {
+  var r = el.cv.getBoundingClientRect();
+  var cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+  var cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+  return { x: (cx - r.left) * (W / r.width), y: (cy - r.top) * (H / r.height) };
+}
+el.cv.addEventListener('mousedown', function (e) {
+  audioInit();
+  if (mode !== 'playing' || paused) return;
+  var p = canvasPoint(e);
+  throwAt(p.x, p.y);
+});
+el.cv.addEventListener('touchstart', function (e) {
+  audioInit();
+  if (mode !== 'playing' || paused) return;
+  var p = canvasPoint(e);
+  throwAt(p.x, p.y);
+  e.preventDefault();
+}, { passive: false });
+
+function setPaused(p) {
+  if (mode !== 'playing') { paused = false; return; }
+  paused = !!p;
+  el.pauseScreen.classList.toggle('hidden', !paused);
+  if (paused) AU.tone(220, 160, 0.1, 'sine', 0.08); else AU.tone(330, 440, 0.08, 'sine', 0.08);
+}
+function togglePause() { if (mode === 'playing') setPaused(!paused); }
+function toggleMute() {
+  AU.muted = !AU.muted;
+  el.btnMute.textContent = AU.muted ? '🔇' : '🔊';
+}
+window.addEventListener('blur', function () { setPaused(true); });
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) setPaused(true);
+});
+el.btnPause.addEventListener('click', function () { audioInit(); togglePause(); });
+el.btnResume.addEventListener('click', function () { setPaused(false); });
+el.btnMute.addEventListener('click', function () { audioInit(); toggleMute(); });
+el.btnStart.addEventListener('click', audioAndStart);
+el.btnAgain.addEventListener('click', function () { audioInit(); startGame(); });
+
+function bindHold(id, on, off) {
+  var b = el[id];
+  function dn(e) { e.preventDefault(); audioInit(); on(); }
+  function up(e) { if (e) e.preventDefault(); off(); }
+  b.addEventListener('touchstart', dn, { passive: false });
+  b.addEventListener('touchend', up, { passive: false });
+  b.addEventListener('touchcancel', up, { passive: false });
+  b.addEventListener('mousedown', dn);
+  b.addEventListener('mouseup', up);
+  b.addEventListener('mouseleave', up);
+}
+bindHold('tLeft',  function () { keys.left = true; },  function () { keys.left = false; });
+bindHold('tRight', function () { keys.right = true; }, function () { keys.right = false; });
+bindHold('tUp',    function () { keys.up = true; },    function () { keys.up = false; });
+bindHold('tDown',  function () { keys.down = true; },  function () { keys.down = false; });
+bindHold('tNet',   function () { if (mode === 'playing' && !paused) { charging = true; aimPower = 0; } },
+                   function () { if (charging) { charging = false; throwNet(aimAngle, aimPower); aimPower = 0; } });
+
+/* ---------------- main loop ---------------- */
+var lastTs = 0;
+function frame(ts) {
+  var dt = Math.min(0.05, ((ts || 0) - lastTs) / 1000 || 0.016);
+  lastTs = ts || 0;
+  step(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+draw(); syncHud();
+
+/* ---------------- test hooks ---------------- */
+window.IP = {
+  start: startGame,
+  step: step,
+  state: function () {
+    return {
+      mode: mode, paused: paused, score: score, combo: combo,
+      crated: crated, escaped: escaped, quota: QUOTA,
+      timeLeft: timeLeft, elapsed: elapsed, level: level,
+      eric: { x: eric.x, face: eric.face },
+      aimAngle: aimAngle, aimPower: aimPower, charging: charging,
+      net: net ? { x: net.x, y: net.y, open: net.open } : null,
+      iguanas: iguanas.map(function (g) {
+        return { id: g.id, x: g.x, y: g.y, spot: g.spot, state: g.state };
+      })
+    };
+  },
+  setPaused: setPaused,
+  togglePause: togglePause,
+  setMove: function (dir) { keys.left = dir < 0; keys.right = dir > 0; },
+  setAim: function (deg) { aimAngle = deg; },
+  charge: function (on) {
+    if (on) { charging = true; aimPower = 0; }
+    else if (charging) { charging = false; throwNet(aimAngle, aimPower); aimPower = 0; }
+  },
+  throwAt: throwAt,
+  debugSetEric: function (x) { eric.x = x; },
+  debugSpawnAt: function (spotId) { return spawnIguana(spotId); },
+  debugForceSpook: function (idx, kind) { if (iguanas[idx]) spook(iguanas[idx], kind); },
+  debugSetTime: function (s) { timeLeft = s; },
+  debugSetAimPower: function (p) { aimPower = p; }
+};
+</script>
+</body>
+</html>
