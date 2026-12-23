@@ -70,3 +70,7 @@ the 12-iguana quota win, the timer game over, and two negative controls
 (idle hands catch nothing; a mutated build with catches disabled → a
 dead-on net catches nothing). Suite is stable across repeated runs despite
 randomized spawns.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
