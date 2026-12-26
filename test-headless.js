@@ -276,6 +276,37 @@ stepN(IP, 3);
 ok(IP.state().crated === 0, 'mutated build: a dead-on net catches nothing');
 ok(IP.state().score === 0, 'mutated build: no points scored');
 
+/* ---------------- 14. tap-to-net range cap ---------------- */
+console.log('tap range cap:');
+IP = makeGame(SRC); IP.start();
+IP.debugSpawnAt('roof');
+roof = findSpot(IP, 'roof');
+const ericHome = IP.state().eric;            /* Eric starts at x=470, throw height GROUND_Y-74=438 */
+const farD = Math.hypot(roof.x - ericHome.x, roof.y - 438);
+ok(farD > 260, 'roof iguana starts beyond the 260px tap range (dist ' + farD.toFixed(0) + ')');
+const clamped = IP.tapTarget(roof.x, roof.y);
+const clampD = Math.hypot(clamped.x - ericHome.x, clamped.y - 438);
+ok(Math.abs(clampD - 260) < 0.01, 'far tap target is clamped to exactly 260px from Eric (got ' + clampD.toFixed(2) + ')');
+ok(clamped.x !== roof.x || clamped.y !== roof.y, 'far tap target no longer sits on the iguana');
+IP.tapThrow(roof.x, roof.y);
+s = IP.state();
+ok(s.net !== null, 'far tap still throws a net');
+ok(Math.abs(s.net.tx - clamped.x) < 0.01 && Math.abs(s.net.ty - clamped.y) < 0.01,
+   'far tap net flies to the clamped point, not the iguana');
+stepUntil(IP, st => st.net === null, 160);
+stepN(IP, 2);
+ok(IP.state().crated === 0, 'far tap does not crate the out-of-range iguana');
+
+IP = makeGame(SRC); IP.start();
+IP.debugSpawnAt('planter');
+const pl2 = findSpot(IP, 'planter');
+IP.debugSetEric(pl2.x);                      /* stand under the planter iguana: well inside range */
+const near = IP.tapTarget(pl2.x, pl2.y);
+ok(near.x === pl2.x && near.y === pl2.y, 'near tap target passes through unchanged');
+IP.tapThrow(pl2.x, pl2.y);
+s = stepUntil(IP, st => st.crated >= 1, 160);
+ok(s.crated >= 1, 'near tap still nets the iguana (crated=' + s.crated + ')');
+
 /* ---------------- summary ---------------- */
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

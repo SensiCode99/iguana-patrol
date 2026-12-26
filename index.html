@@ -63,7 +63,7 @@
   <button class="hbtn" id="btnPause" title="Pause (P)">⏸</button>
 </div>
 <div id="hudMsg"></div>
-<div id="help">◀ ▶ move · ▲ ▼ aim · hold SPACE to charge, release to throw · or tap a lizard to net it · don't crowd them — they bolt!</div>
+<div id="help">◀ ▶ move · ▲ ▼ aim · hold SPACE to charge, release to throw · or tap a nearby lizard to net it · don't crowd them — they bolt!</div>
 
 <div id="touchPad">
   <div class="tgroup">
@@ -86,8 +86,8 @@
   <p>They're skittish. Crowd one and it bolts — and the poolside ones dive
      straight into the water. A dive costs you combo <i>and</i> 3 seconds.</p>
   <p><b>Desktop:</b> ◀ ▶ / A D move · ▲ ▼ / W S aim · hold SPACE to charge, release to throw ·
-     or click/tap right on a lizard to net it · P pause<br>
-     <b>Mobile:</b> on-screen buttons — ◀ ▶ move, ▲ ▼ aim, hold NET to charge · or tap a lizard</p>
+     or click/tap right on a nearby lizard to net it — get close first · P pause<br>
+     <b>Mobile:</b> on-screen buttons — ◀ ▶ move, ▲ ▼ aim, hold NET to charge · or tap a nearby lizard</p>
   <button class="bigbtn" id="btnStart">START PATROL</button>
 </div>
 
@@ -116,6 +116,7 @@ var CATCH_ENABLED = true;          /* named constant — the test suite mutates 
 var QUOTA = 12;
 var ROUND_TIME = 150;
 var CATCH_RADIUS = 56;
+var TAP_NET_RANGE = 260;           /* max tap-to-net reach, measured from Eric */
 var ESCAPE_TIME_COST = 3;
 
 /* ---------------- basking spots ----------------
@@ -275,6 +276,21 @@ function throwAt(tx, ty) {
   if (dx !== 0) eric.face = dx > 0 ? 1 : -1;
   AU.whoosh();
   return true;
+}
+/* A tap is only a solved throw inside TAP_NET_RANGE of Eric's throwing
+   position. A farther tap is clamped to the edge of that range, so the
+   net lands short and Eric has to get closer — positioning matters. */
+function tapTarget(tx, ty) {
+  var ox = eric.x, oy = GROUND_Y - 74;
+  var dx = tx - ox, dy = ty - oy;
+  var d = Math.sqrt(dx * dx + dy * dy);
+  if (d <= TAP_NET_RANGE || d === 0) return { x: tx, y: ty };
+  var s = TAP_NET_RANGE / d;
+  return { x: ox + dx * s, y: oy + dy * s };
+}
+function tapThrow(tx, ty) {
+  var p = tapTarget(tx, ty);
+  return throwAt(p.x, p.y);
 }
 
 function catchIguana(g) {
@@ -723,13 +739,13 @@ el.cv.addEventListener('mousedown', function (e) {
   audioInit();
   if (mode !== 'playing' || paused) return;
   var p = canvasPoint(e);
-  throwAt(p.x, p.y);
+  tapThrow(p.x, p.y);
 });
 el.cv.addEventListener('touchstart', function (e) {
   audioInit();
   if (mode !== 'playing' || paused) return;
   var p = canvasPoint(e);
-  throwAt(p.x, p.y);
+  tapThrow(p.x, p.y);
   e.preventDefault();
 }, { passive: false });
 
@@ -794,7 +810,7 @@ window.IP = {
       timeLeft: timeLeft, elapsed: elapsed, level: level,
       eric: { x: eric.x, face: eric.face },
       aimAngle: aimAngle, aimPower: aimPower, charging: charging,
-      net: net ? { x: net.x, y: net.y, open: net.open } : null,
+      net: net ? { x: net.x, y: net.y, open: net.open, tx: net.tx, ty: net.ty } : null,
       iguanas: iguanas.map(function (g) {
         return { id: g.id, x: g.x, y: g.y, spot: g.spot, state: g.state };
       })
@@ -809,6 +825,8 @@ window.IP = {
     else if (charging) { charging = false; throwNet(aimAngle, aimPower); aimPower = 0; }
   },
   throwAt: throwAt,
+  tapThrow: tapThrow,
+  tapTarget: tapTarget,
   debugSetEric: function (x) { eric.x = x; },
   debugSpawnAt: function (spotId) { return spawnIguana(spotId); },
   debugForceSpook: function (idx, kind) { if (iguanas[idx]) spook(iguanas[idx], kind); },
